@@ -1,9 +1,0 @@
-<!DOCTYPE html>
-<html lang="es">
-<meta charset="UTF-8"><title>DonGregorio</title>
-
-<script>
-// Las etiquetas apuntan a /Barriles/N.html: acá se redirigen a la app.
-var m = location.pathname.match(/^(.*\/)Barriles\/(\d+)(\.html)?\/?$/i);
-location.replace(m ? m[1] + '#barril/' + Number(m[2]) : '/');
-</script>
