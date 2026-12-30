@@ -1,0 +1,3 @@
+/* Estilos solo del aviso de actualización: no tocan el resto de la página */
+#appActualizacion { display:none; position:fixed; inset:0; z-index:10; background:#fff; color:#10233f; align-items:center; justify-content:center; text-align:center; padding:24px; }
+#appActualizacion a { color:#1553b7; }
