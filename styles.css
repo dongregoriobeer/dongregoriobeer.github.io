@@ -31,6 +31,6 @@ label > * { font-weight:400; width:100%; }
 #titulo { font:700 4rem/1 'Barlow Condensed',sans-serif; color:var(--azul); margin:12px 0 0; }
 #ficha button, .choque button { margin:8px 8px 0 0; }
 .choque { background:var(--celeste); border:2px solid var(--azul); border-radius:12px; padding:12px; margin-bottom:8px; }
-footer { text-align:center; padding-bottom:24px; }
+footer { text-align:center; padding-bottom:24px; display: none; }
 #aviso { position:fixed; left:16px; right:16px; bottom:16px; margin:auto; max-width:420px; background:var(--tinta); color:#fff; padding:12px; border-radius:8px; text-align:center; z-index:5; }
 #aviso:empty { display:none; }
