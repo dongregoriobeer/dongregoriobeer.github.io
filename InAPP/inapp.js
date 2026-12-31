@@ -10,7 +10,7 @@ function InAPP(versionCliente) {
         console.log('Versión correcta');
         } else {
         console.error('Versión incorrecta');
-        window.AppInventor.setWebViewString("version-incorrecta")
+        window.AppInventor.setWebViewString("version-incorrecta");
         // Evitar el scroll
         document.body.style.overflow = 'hidden';
         // Mostrar el div de actualización
