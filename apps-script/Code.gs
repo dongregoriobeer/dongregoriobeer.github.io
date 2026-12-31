@@ -1,7 +1,7 @@
 const COLS = ['numero', 'tamano', 'estilo', 'ubicacion', 'envasado', 'modificado'];
 
 // Renombra la hoja y la columna de una planilla creada con la versión anterior
-function migrar(ss) {
+function migrar(ss = SpreadsheetApp.getActive()) {
   const vieja = ss.getSheetByName('Sabores');
   if (!vieja || ss.getSheetByName('Estilos')) return;
   vieja.setName('Estilos');
