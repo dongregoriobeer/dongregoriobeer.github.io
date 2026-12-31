@@ -1,7 +1,7 @@
 const COLS = ['numero', 'tamano', 'estilo', 'ubicacion', 'envasado', 'modificado'];
 
 // Devuelve la hoja; si no existe la crea, y si está vacía le pone los títulos
-function hoja(ss, nombre, titulos) {
+function hoja(ss = SpreadsheetApp.getActive(), nombre = 'Barriles', titulos = COLS) {
   const h = ss.getSheetByName(nombre) || ss.insertSheet(nombre);
   if (h.getLastRow() === 0) {
     h.getRange(1, 1, h.getMaxRows(), titulos.length).setNumberFormat('@');
