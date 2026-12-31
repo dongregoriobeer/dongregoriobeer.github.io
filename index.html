@@ -17,7 +17,10 @@
 
   <header>
     <a href="#" class="marca">DonGregorio</a>
-    <span id="estado" role="status"></span>
+    <div class="sync">
+      <span id="estado" role="status"></span>
+      <button id="cambiarUrl">Cambiar planilla</button>
+    </div>
   </header>
   <form id="conectar" hidden>
     <label>Pegá la dirección de la planilla (termina en /exec)<input id="url" type="url" required placeholder="https://script.google.com/macros/s/…/exec"></label>
@@ -65,9 +68,8 @@
       <button type="button" id="vaciar">Vaciar barril</button>
     </form>
   </main>
-  <footer><button id="cambiarUrl">Cambiar planilla</button></footer>
   <datalist id="tamanos"><option>20L</option><option>30L</option><option>50L</option></datalist>
   <p id="aviso" role="status"></p>
-    <script src="app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
