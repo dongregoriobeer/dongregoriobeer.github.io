@@ -4,7 +4,12 @@ const guardar = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const dia = iso => { if (!iso) return ''; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 
-const inicial = () => ({ barriles: {}, sabores: [] });
+const inicial = () => ({ barriles: {}, estilos: [] });
+// Convierte lo guardado cuando los estilos se llamaban de otra forma
+for (const k of ['dg_datos', 'dg_cola', 'dg_choques']) {
+  const t = localStorage.getItem(k);
+  if (t) localStorage.setItem(k, t.replace(/"sabores":/g, '"estilos":').replace(/"sabor":/g, '"estilo":').replace(/"campo":"sabor"/g, '"campo":"estilo"'));
+}
 let datos = leer('dg_datos', inicial());
 let cola = leer('dg_cola', []);
 let API_URL = localStorage.getItem('dg_url') || '';
@@ -12,8 +17,8 @@ let choques = leer('dg_choques', []);
 let marcados = null, editando = false, ocupado = false, error = '';
 
 function aplicar(op) {
-  if (op.sabor !== undefined) {
-    if (!datos.sabores.some(s => s.toLowerCase() === op.sabor.toLowerCase())) datos.sabores.push(op.sabor);
+  if (op.estilo !== undefined) {
+    if (!datos.estilos.some(s => s.toLowerCase() === op.estilo.toLowerCase())) datos.estilos.push(op.estilo);
     return;
   }
   const b = datos.barriles[op.numero] ??= { numero: String(op.numero) };
@@ -31,7 +36,7 @@ const cambio = (numero, cambios, visto = datos.barriles[numero] || {}) => ({
 });
 const pedir = async (url, ops) => {
   const r = await (await fetch(url, { method: 'POST', body: JSON.stringify({ ops }) })).json();
-  if (!r.barriles) throw new Error();
+  if (!r.barriles || !r.estilos) throw new Error();
   return r;
 };
 
@@ -44,7 +49,7 @@ async function sincronizar() {
     if (url === API_URL) {
       const previo = JSON.stringify(datos);
       cola = cola.slice(enviados);
-      datos = { barriles: r.barriles, sabores: r.sabores };
+      datos = { barriles: r.barriles, estilos: r.estilos };
       cola.forEach(aplicar);
       for (const c of r.choques || []) choques = [...choques.filter(x => x.numero !== c.numero || x.campo !== c.campo), c];
       guardar('dg_datos', datos); guardar('dg_cola', cola); guardar('dg_choques', choques);
@@ -59,7 +64,7 @@ async function sincronizar() {
 function estado() {
   $('estado').textContent = !API_URL ? '' : error || (cola.length ? 'Guardando…' : 'Sincronizado');
 }
-const NOMBRES = { sabor: 'Sabor', ubicacion: 'Ubicación', envasado: 'Envasado', tamano: 'Tamaño' };
+const NOMBRES = { estilo: 'Estilo', ubicacion: 'Ubicación', envasado: 'Envasado', tamano: 'Tamaño' };
 function pintarChoques() {
   $('choques').innerHTML = choques.map((c, i) => `<div class="choque"><b>Barril ${esc(c.numero)}, ${NOMBRES[c.campo]}</b><br>Otra persona lo cambió antes que vos. Ahora dice “${esc(c.actual || 'vacío')}” y vos pusiste “${esc(c.mio || 'vacío')}”.<br><button data-i="${i}">Dejar el actual</button><button data-i="${i}" data-mio="1">Usar el mío</button></div>`).join('');
 }
@@ -67,7 +72,7 @@ function avisar(t) { $('aviso').textContent = t; clearTimeout(avisar.t); avisar.
 
 function opciones(sel, primera) {
   const v = sel.value;
-  sel.innerHTML = `<option value="">${primera}</option>` + [...datos.sabores].sort().map(s => `<option>${esc(s)}</option>`).join('');
+  sel.innerHTML = `<option value="">${primera}</option>` + [...datos.estilos].sort().map(s => `<option>${esc(s)}</option>`).join('');
   sel.value = v;
 }
 function pintar() {
@@ -79,14 +84,14 @@ function pintar() {
   estado();
 }
 function pintarLista() {
-  opciones($('fSabor'), 'Todos'); opciones($('mSabor'), 'Elegir sabor');
-  const sabor = $('fSabor').value, campo = $('fCampo').value, desde = $('fDesde').value, hasta = $('fHasta').value;
+  opciones($('fEstilo'), 'Todos'); opciones($('mEstilo'), 'Elegir estilo');
+  const estilo = $('fEstilo').value, campo = $('fCampo').value, desde = $('fDesde').value, hasta = $('fHasta').value;
   const lista = Object.values(datos.barriles).filter(b => {
     const f = campo === 'modificado' ? dia(b.modificado) : b.envasado;
-    return (!sabor || b.sabor === sabor) && (!desde || (f && f >= desde)) && (!hasta || (f && f <= hasta));
+    return (!estilo || b.estilo === estilo) && (!desde || (f && f >= desde)) && (!hasta || (f && f <= hasta));
   }).sort((a, b) => a.numero - b.numero);
   $('resumen').textContent = lista.length ? `${lista.length} barriles` : Object.keys(datos.barriles).length ? 'Ningún barril coincide. Probá quitar filtros.' : 'Todavía no hay barriles. Tocá “Nuevo barril”.';
-  $('grilla').innerHTML = lista.map(b => `<button class="barril ${b.sabor ? 'lleno' : ''} ${marcados?.has(b.numero) ? 'marcado' : ''}" data-n="${esc(b.numero)}"><strong>${esc(b.numero)}</strong><span>${esc(b.sabor || 'Sin sabor')}</span><span>${esc(b.tamano)}</span></button>`).join('');
+  $('grilla').innerHTML = lista.map(b => `<button class="barril ${b.estilo ? 'lleno' : ''} ${marcados?.has(b.numero) ? 'marcado' : ''}" data-n="${esc(b.numero)}"><strong>${esc(b.numero)}</strong><span>${esc(b.estilo || 'Sin estilo')}</span><span>${esc(b.tamano)}</span></button>`).join('');
   $('masivo').hidden = !marcados;
   $('cuantos').textContent = `${marcados?.size || 0} seleccionados`;
   $('seleccionar').textContent = marcados ? 'Cancelar selección' : 'Seleccionar varios';
@@ -101,8 +106,8 @@ function pintarDetalle(n) {
   $('mod').textContent = !b ? 'Este barril todavía no existe.'
     : b.modificado ? `Modificado el ${new Date(b.modificado).toLocaleString('es-AR')}` : 'Sin modificaciones';
   if (!b) return;
-  opciones(f.elements.sabor, 'Sin sabor');
-  for (const k of ['sabor', 'ubicacion', 'envasado', 'tamano']) f.elements[k].value = b[k] || '';
+  opciones(f.elements.estilo, 'Sin estilo');
+  for (const k of ['estilo', 'ubicacion', 'envasado', 'tamano']) f.elements[k].value = b[k] || '';
   f.dataset.n = n;
   f.visto = { ...b };
 }
@@ -124,9 +129,9 @@ $('nuevoBarril').onclick = () => {
   encolar(cambio(n, { tamano: tamano.trim() }));
   location.hash = `barril/${n}`;
 };
-$('nuevoSabor').onclick = () => {
-  const s = prompt('Nombre del sabor nuevo')?.trim().replace(/^[=+]+/, '').slice(0, 80);
-  if (s) { encolar({ sabor: s }); avisar(`Sabor “${s}” creado`); }
+$('nuevoEstilo').onclick = () => {
+  const s = prompt('Nombre del estilo nuevo')?.trim().replace(/^[=+]+/, '').slice(0, 80);
+  if (s) { encolar({ estilo: s }); avisar(`Estilo “${s}” creado`); }
 };
 $('seleccionar').onclick = () => { marcados = marcados ? null : new Set(); pintar(); };
 $('grilla').onclick = e => {
@@ -140,21 +145,21 @@ $('masivo').onsubmit = e => {
   e.preventDefault();
   if (!marcados.size) return avisar('Tocá los barriles que querés cambiar');
   const extra = $('mFecha').value ? { envasado: $('mFecha').value } : {};
-  const ops = [...marcados].map(n => cambio(n, { sabor: $('mSabor').value, ...extra }));
-  marcados = null; encolar(...ops); avisar(`Sabor asignado a ${ops.length} barriles`);
+  const ops = [...marcados].map(n => cambio(n, { estilo: $('mEstilo').value, ...extra }));
+  marcados = null; encolar(...ops); avisar(`Estilo asignado a ${ops.length} barriles`);
 };
 $('filtros').onchange = pintar;
-$('limpiar').onclick = () => { $('fSabor').value = $('fDesde').value = $('fHasta').value = ''; pintar(); };
+$('limpiar').onclick = () => { $('fEstilo').value = $('fDesde').value = $('fHasta').value = ''; pintar(); };
 $('ficha').oninput = () => editando = true;
 $('ficha').onsubmit = e => {
   e.preventDefault();
   const f = e.target, b = f.visto, c = {};
-  for (const k of ['sabor', 'ubicacion', 'envasado', 'tamano']) if (f.elements[k].value.trim() !== (b[k] || '')) c[k] = f.elements[k].value.trim();
+  for (const k of ['estilo', 'ubicacion', 'envasado', 'tamano']) if (f.elements[k].value.trim() !== (b[k] || '')) c[k] = f.elements[k].value.trim();
   if (Object.keys(c).length) { encolar(cambio(f.dataset.n, c, b)); avisar('Cambios guardados'); }
   else { editando = false; pintar(); }
 };
 $('vaciar').onclick = () => {
-  if (confirm('¿Quitar el sabor y la fecha de envasado?')) encolar(cambio($('ficha').dataset.n, { sabor: '', envasado: '' }));
+  if (confirm('¿Quitar el estilo y la fecha de envasado?')) encolar(cambio($('ficha').dataset.n, { estilo: '', envasado: '' }));
 };
 $('conectar').onsubmit = async e => {
   e.preventDefault();

@@ -31,12 +31,12 @@
     </form>
     <div class="acciones">
       <button id="nuevoBarril">Nuevo barril</button>
-      <button id="nuevoSabor">Nuevo sabor</button>
+      <button id="nuevoEstilo">Nuevo estilo</button>
       <button id="seleccionar">Seleccionar varios</button>
     </div>
     <details id="filtros">
       <summary>Filtrar</summary>
-      <label>Sabor<select id="fSabor"></select></label>
+      <label>Estilo<select id="fEstilo"></select></label>
       <label>Fecha de<select id="fCampo"><option value="envasado">envasado</option><option value="modificado">modificación</option></select></label>
       <label>Desde<input type="date" id="fDesde"></label>
       <label>Hasta<input type="date" id="fHasta"></label>
@@ -46,9 +46,9 @@
     <div id="grilla"></div>
     <form id="masivo" hidden>
       <b id="cuantos"></b>
-      <label>Sabor<select id="mSabor" required></select></label>
+      <label>Estilo<select id="mEstilo" required></select></label>
       <label>Envasado<input type="date" id="mFecha"></label>
-      <button class="principal">Asignar sabor</button>
+      <button class="principal">Asignar estilo</button>
     </form>
   </main>
   <main id="detalle" hidden>
@@ -57,7 +57,7 @@
     <p id="mod"></p>
     <button type="button" id="crear" class="principal">Crear este barril</button>
     <form id="ficha">
-      <label>Sabor<select name="sabor"></select></label>
+      <label>Estilo<select name="estilo"></select></label>
       <label>Ubicación<input name="ubicacion" maxlength="80"></label>
       <label>Fecha de envasado<input name="envasado" type="date"></label>
       <label>Tamaño<input name="tamano" list="tamanos" maxlength="10"></label>
