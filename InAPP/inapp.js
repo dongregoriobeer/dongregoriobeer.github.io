@@ -1,7 +1,7 @@
 function InAPP(versionCliente) {
     var Download = document.getElementById('appActualizacion');
 
-    var versionNecesaria = '29/12/26';
+    var versionNecesaria = '31/12/26';
     if(versionCliente == '' || versionCliente == null) {
         location.reload();
     } else {
