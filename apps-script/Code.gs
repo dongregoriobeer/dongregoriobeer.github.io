@@ -1,24 +1,33 @@
 const COLS = ['numero', 'tamano', 'estilo', 'ubicacion', 'envasado', 'modificado'];
 
-// Renombra la hoja y la columna de una planilla creada con la versión anterior
-function migrar(ss = SpreadsheetApp.getActive()) {
-  const vieja = ss.getSheetByName('Sabores');
-  if (!vieja || ss.getSheetByName('Estilos')) return;
-  vieja.setName('Estilos');
-  ss.getSheetByName('Barriles').getRange('C1').setValue('estilo');
+// Devuelve la hoja; si no existe la crea, y si está vacía le pone los títulos
+function hoja(ss, nombre, titulos) {
+  const h = ss.getSheetByName(nombre) || ss.insertSheet(nombre);
+  if (h.getLastRow() === 0) {
+    h.getRange(1, 1, h.getMaxRows(), titulos.length).setNumberFormat('@');
+    h.getRange(1, 1, 1, titulos.length).setValues([titulos]);
+  }
+  return h;
 }
 
-// Ejecutar una sola vez desde el editor
-function instalar() {
+function preparar() {
   const ss = SpreadsheetApp.getActive();
-  migrar(ss);
-  const b = ss.getSheetByName('Barriles') || ss.insertSheet('Barriles');
-  const s = ss.getSheetByName('Estilos') || ss.insertSheet('Estilos');
-  b.getRange('A:F').setNumberFormat('@');
-  s.getRange('A:A').setNumberFormat('@');
-  if (b.getLastRow() > 0) return;
-  b.getRange(1, 1, 1, COLS.length).setValues([COLS]);
-  s.getRange('A1').setValue('nombre');
+  if (!ss) throw new Error('Abrí Apps Script desde la planilla: Extensiones → Apps Script');
+  const vieja = ss.getSheetByName('Sabores');
+  if (vieja && !ss.getSheetByName('Estilos')) vieja.setName('Estilos');
+  const hb = hoja(ss, 'Barriles', COLS), hs = hoja(ss, 'Estilos', ['nombre']);
+  hb.getRange('C1').setValue('estilo');
+  return { hb, hs };
+}
+
+// Opcional: la página también crea las hojas sola
+function instalar() {
+  preparar();
+}
+
+// Permite probar la URL desde el navegador
+function doGet() {
+  return doPost({ postData: { contents: '{}' } });
 }
 
 function doPost(e) {
@@ -27,9 +36,7 @@ function doPost(e) {
   try {
     // También acepta cambios enviados por equipos que todavía no se actualizaron
     const req = JSON.parse(e.postData.contents.replace(/"sabor":/g, '"estilo":'));
-    const ss = SpreadsheetApp.getActive();
-    migrar(ss);
-    const hb = ss.getSheetByName('Barriles'), hs = ss.getSheetByName('Estilos');
+    const { hb, hs } = preparar();
     const barriles = {};
     hb.getDataRange().getDisplayValues().slice(1).filter(f => f[0]).forEach(f => {
       barriles[f[0]] = Object.fromEntries(COLS.map((c, i) => [c, f[i]]));
@@ -75,5 +82,6 @@ function doPost(e) {
     lock.releaseLock();
   }
 }
+
 const limpiar = v => String(v).trim().replace(/^[=+]+/, '').slice(0, 80);
 const json = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
