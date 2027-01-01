@@ -24,6 +24,7 @@
   </header>
   <form id="conectar" hidden>
     <label>Pegá la dirección de la planilla (termina en /exec)<input id="url" type="url" required placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label>Tu nombre<input id="usuario" required maxlength="30" autocomplete="name"></label>
     <button class="principal">Conectar</button>
   </form>
   <section id="choques"></section>
@@ -70,6 +71,6 @@
   </main>
   <datalist id="tamanos"><option>20L</option><option>30L</option><option>50L</option></datalist>
   <p id="aviso" role="status"></p>
-  <script src="app.js"></script>
+    <script src="app.js"></script>
 </body>
 </html>

@@ -1,192 +1,76 @@
-const $ = id => document.getElementById(id);
-const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
-const guardar = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const dia = iso => { if (!iso) return ''; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DonGregorio · Barriles</title>
+  <link rel="icon" href="favicon.ico">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="InAPP/inapp.css">
+  <script src="InAPP/inapp.js"></script>
+</head>
+<body>
+  <div id="appActualizacion">
+    <h1>Necesitás <a href="Barriles.apk">actualizar la aplicación</a></h1>
+  </div>
 
-const inicial = () => ({ barriles: {}, estilos: [] });
-// Convierte lo guardado cuando los estilos se llamaban de otra forma
-for (const k of ['dg_datos', 'dg_cola', 'dg_choques']) {
-  const t = localStorage.getItem(k);
-  if (t) localStorage.setItem(k, t.replace(/"sabores":/g, '"estilos":').replace(/"sabor":/g, '"estilo":').replace(/"campo":"sabor"/g, '"campo":"estilo"'));
-}
-let datos = leer('dg_datos', inicial());
-let cola = leer('dg_cola', []);
-let API_URL = localStorage.getItem('dg_url') || '';
-let choques = leer('dg_choques', []);
-let marcados = null, editando = false, ocupado = false, error = '';
-
-function aplicar(op) {
-  if (op.estilo !== undefined) {
-    if (!datos.estilos.some(s => s.toLowerCase() === op.estilo.toLowerCase())) datos.estilos.push(op.estilo);
-    return;
-  }
-  const b = datos.barriles[op.numero] ??= { numero: String(op.numero) };
-  for (const [k, v] of Object.entries(op.cambios)) if (!(op.soloSiVacio && b[k])) b[k] = v;
-}
-function encolar(...ops) {
-  ops.forEach(op => { aplicar(op); cola.push(op); });
-  guardar('dg_datos', datos); guardar('dg_cola', cola);
-  pintar(); sincronizar();
-}
-// "antes" es el valor que veía la persona: con eso la planilla detecta choques
-const cambio = (numero, cambios, visto = datos.barriles[numero] || {}) => ({
-  numero: String(numero), cambios, ts: new Date().toISOString(),
-  antes: Object.fromEntries(Object.keys(cambios).map(k => [k, visto[k] || '']))
-});
-const pedir = async (url, ops) => {
-  const r = await (await fetch(url, { method: 'POST', body: JSON.stringify({ ops }) })).json();
-  if (!r.barriles || !r.estilos) throw new Error();
-  return r;
-};
-
-async function sincronizar() {
-  if (ocupado || !API_URL) return estado();
-  ocupado = true; estado();
-  const enviados = cola.length, url = API_URL;
-  try {
-    const r = await pedir(url, cola.slice(0, enviados));
-    if (url === API_URL) {
-      const previo = JSON.stringify(datos);
-      cola = cola.slice(enviados);
-      datos = { barriles: r.barriles, estilos: r.estilos };
-      cola.forEach(aplicar);
-      for (const c of r.choques || []) choques = [...choques.filter(x => x.numero !== c.numero || x.campo !== c.campo), c];
-      guardar('dg_datos', datos); guardar('dg_cola', cola); guardar('dg_choques', choques);
-      pintarChoques();
-      if (!editando && JSON.stringify(datos) !== previo) pintar();
-    }
-    error = '';
-  } catch { error = 'Sin conexión, reintentando'; }
-  ocupado = false; estado();
-  if (!error && cola.length) sincronizar();
-}
-function estado() {
-  $('estado').textContent = !API_URL ? '' : error || (cola.length ? 'Guardando…' : 'Sincronizado');
-}
-const NOMBRES = { estilo: 'Estilo', ubicacion: 'Ubicación', envasado: 'Envasado', tamano: 'Tamaño' };
-function pintarChoques() {
-  $('choques').innerHTML = choques.map((c, i) => `<div class="choque"><b>Barril ${esc(c.numero)}, ${NOMBRES[c.campo]}</b><br>Otra persona lo cambió antes que vos. Ahora dice “${esc(c.actual || 'vacío')}” y vos pusiste “${esc(c.mio || 'vacío')}”.<br><button data-i="${i}">Dejar el actual</button><button data-i="${i}" data-mio="1">Usar el mío</button></div>`).join('');
-}
-function avisar(t) { $('aviso').textContent = t; clearTimeout(avisar.t); avisar.t = setTimeout(() => $('aviso').textContent = '', 3000); }
-
-function opciones(sel, primera) {
-  const v = sel.value;
-  sel.innerHTML = `<option value="">${primera}</option>` + [...datos.estilos].sort().map(s => `<option>${esc(s)}</option>`).join('');
-  sel.value = v;
-}
-function pintar() {
-  $('conectar').hidden = !!API_URL; $('cambiarUrl').hidden = !API_URL;
-  if (!API_URL) { $('lista').hidden = $('detalle').hidden = true; return estado(); }
-  const id = location.hash.match(/^#barril\/(\d+)/)?.[1];
-  $('lista').hidden = !!id; $('detalle').hidden = !id;
-  id ? pintarDetalle(id) : pintarLista();
-  estado();
-}
-function pintarLista() {
-  editando = false;
-  opciones($('fEstilo'), 'Todos'); opciones($('mEstilo'), 'Elegir estilo');
-  const estilo = $('fEstilo').value, campo = $('fCampo').value, desde = $('fDesde').value, hasta = $('fHasta').value;
-  const lista = Object.values(datos.barriles).filter(b => {
-    const f = campo === 'modificado' ? dia(b.modificado) : b.envasado;
-    return (!estilo || b.estilo === estilo) && (!desde || (f && f >= desde)) && (!hasta || (f && f <= hasta));
-  }).sort((a, b) => a.numero - b.numero);
-  $('resumen').textContent = lista.length ? `${lista.length} barriles` : Object.keys(datos.barriles).length ? 'Ningún barril coincide. Probá quitar filtros.' : 'Todavía no hay barriles. Tocá “Nuevo barril”.';
-  $('grilla').innerHTML = lista.map(b => `<button class="barril ${b.estilo ? 'lleno' : ''} ${marcados?.has(b.numero) ? 'marcado' : ''}" data-n="${esc(b.numero)}"><strong>${esc(b.numero)}</strong><span>${esc(b.estilo || 'Sin estilo')}</span><span>${esc(b.tamano)}</span></button>`).join('');
-  $('masivo').hidden = !marcados;
-  $('cuantos').textContent = `${marcados?.size || 0} seleccionados`;
-  $('seleccionar').textContent = marcados ? 'Cancelar selección' : 'Seleccionar varios';
-}
-function pintarDetalle(n) {
-  const b = datos.barriles[n], f = $('ficha');
-  editando = false;
-  $('titulo').textContent = `Barril ${n}`;
-  f.hidden = !b;
-  $('crear').hidden = !!b;
-  $('crear').onclick = () => encolar(cambio(n, { tamano: '50L' }));
-  $('mod').textContent = !b ? 'Este barril todavía no existe.'
-    : b.modificado ? `Modificado el ${new Date(b.modificado).toLocaleString('es-AR')}` : 'Sin modificaciones';
-  if (!b) return;
-  opciones(f.elements.estilo, 'Sin estilo');
-  for (const k of ['estilo', 'ubicacion', 'envasado', 'tamano']) f.elements[k].value = b[k] || '';
-  f.dataset.n = n;
-  f.visto = { ...b };
-}
-
-$('ir').onsubmit = e => {
-  e.preventDefault();
-  const n = Number($('num').value);
-  if (!datos.barriles[n]) return avisar(`El barril ${n} no existe`);
-  $('num').value = ''; location.hash = `barril/${n}`;
-};
-$('nuevoBarril').onclick = () => {
-  const sugerido = Math.max(0, ...Object.keys(datos.barriles).map(Number)) + 1;
-  const n = Number(prompt('Número del barril nuevo', sugerido));
-  if (!n) return;
-  if (!Number.isInteger(n) || n < 1) return avisar('Usá un número entero mayor que cero');
-  if (datos.barriles[n]) return avisar(`El barril ${n} ya existe`);
-  const tamano = prompt('Tamaño', '50L');
-  if (tamano === null) return;
-  encolar(cambio(n, { tamano: tamano.trim() }));
-  location.hash = `barril/${n}`;
-};
-$('nuevoEstilo').onclick = () => {
-  const s = prompt('Nombre del estilo nuevo')?.trim().replace(/^[=+]+/, '').slice(0, 80);
-  if (s) { encolar({ estilo: s }); avisar(`Estilo “${s}” creado`); }
-};
-$('seleccionar').onclick = () => { marcados = marcados ? null : new Set(); pintar(); };
-$('grilla').onclick = e => {
-  const n = e.target.closest('[data-n]')?.dataset.n;
-  if (!n) return;
-  if (!marcados) return location.hash = `barril/${n}`;
-  marcados.has(n) ? marcados.delete(n) : marcados.add(n);
-  pintar();
-};
-$('masivo').onsubmit = e => {
-  e.preventDefault();
-  if (!marcados.size) return avisar('Tocá los barriles que querés cambiar');
-  const extra = $('mFecha').value ? { envasado: $('mFecha').value } : {};
-  const ops = [...marcados].map(n => cambio(n, { estilo: $('mEstilo').value, ...extra }));
-  marcados = null; encolar(...ops); avisar(`Estilo asignado a ${ops.length} barriles`);
-};
-$('filtros').onchange = pintar;
-$('limpiar').onclick = () => { $('fEstilo').value = $('fDesde').value = $('fHasta').value = ''; pintar(); };
-$('ficha').oninput = () => editando = true;
-$('ficha').onsubmit = e => {
-  e.preventDefault();
-  const f = e.target, b = f.visto, c = {};
-  for (const k of ['estilo', 'ubicacion', 'envasado', 'tamano']) if (f.elements[k].value.trim() !== (b[k] || '')) c[k] = f.elements[k].value.trim();
-  if (Object.keys(c).length) { encolar(cambio(f.dataset.n, c, b)); avisar('Cambios guardados'); }
-  else { editando = false; pintar(); }
-};
-$('vaciar').onclick = () => {
-  if (confirm('¿Quitar el estilo y la fecha de envasado?')) encolar(cambio($('ficha').dataset.n, { estilo: '', envasado: '' }));
-};
-$('conectar').onsubmit = async e => {
-  e.preventDefault();
-  const url = $('url').value.trim();
-  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) return avisar('La dirección tiene que terminar en /exec');
-  avisar('Conectando…');
-  try { await pedir(url, []); } catch { return avisar('No responde. Revisá la dirección y los permisos.'); }
-  API_URL = url; localStorage.setItem('dg_url', url); avisar('Conectado');
-  pintar(); sincronizar();
-};
-$('cambiarUrl').onclick = () => {
-  if (!confirm('¿Desconectar este equipo de la planilla actual?')) return;
-  localStorage.removeItem('dg_url'); API_URL = ''; error = ''; pintar();
-};
-$('choques').onclick = e => {
-  const { i, mio } = e.target.dataset;
-  if (i === undefined) return;
-  const [c] = choques.splice(Number(i), 1);
-  guardar('dg_choques', choques); pintarChoques();
-  if (mio) encolar(cambio(c.numero, { [c.campo]: c.mio }, { [c.campo]: c.actual }));
-};
-
-// Descarta datos de la versión vieja que todavía no se habían subido
-cola = cola.filter(op => !op.soloSiVacio);
-
-window.onhashchange = () => { pintar(); sincronizar(); };
-window.ononline = window.onfocus = sincronizar;
-setInterval(() => { if (!document.hidden) sincronizar(); }, 15000);
-pintarChoques(); pintar(); sincronizar();
+  <header>
+    <a href="#" class="marca">DonGregorio</a>
+    <div class="sync">
+      <span id="estado" role="status"></span>
+      <button id="cambiarUrl">Cambiar planilla</button>
+    </div>
+  </header>
+  <form id="conectar" hidden>
+    <label>Pegá la dirección de la planilla (termina en /exec)<input id="url" type="url" required placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label>Tu nombre<input id="usuario" required maxlength="30" autocomplete="name"></label>
+    <button class="principal">Conectar</button>
+  </form>
+  <section id="choques"></section>
+  <main id="lista">
+    <form id="ir">
+      <input id="num" type="number" min="1" inputmode="numeric" placeholder="Número de barril" required>
+      <button class="principal">IR</button>
+    </form>
+    <div class="acciones">
+      <button id="nuevoBarril">Nuevo barril</button>
+      <button id="nuevoEstilo">Nuevo estilo</button>
+      <button id="seleccionar">Seleccionar varios</button>
+    </div>
+    <details id="filtros">
+      <summary>Filtrar</summary>
+      <label>Estilo<select id="fEstilo"></select></label>
+      <label>Fecha de<select id="fCampo"><option value="envasado">envasado</option><option value="modificado">modificación</option></select></label>
+      <label>Desde<input type="date" id="fDesde"></label>
+      <label>Hasta<input type="date" id="fHasta"></label>
+      <button id="limpiar">Quitar filtros</button>
+    </details>
+    <p id="resumen"></p>
+    <div id="grilla"></div>
+    <form id="masivo" hidden>
+      <b id="cuantos"></b>
+      <label>Estilo<select id="mEstilo" required></select></label>
+      <label>Envasado<input type="date" id="mFecha"></label>
+      <button class="principal">Asignar estilo</button>
+    </form>
+  </main>
+  <main id="detalle" hidden>
+    <a href="#">Volver a todos los barriles</a>
+    <h1 id="titulo"></h1>
+    <p id="mod"></p>
+    <button type="button" id="crear" class="principal">Crear este barril</button>
+    <form id="ficha">
+      <label>Estilo<select name="estilo"></select></label>
+      <label>Ubicación<input name="ubicacion" maxlength="80"></label>
+      <label>Fecha de envasado<input name="envasado" type="date"></label>
+      <label>Tamaño<input name="tamano" list="tamanos" maxlength="10"></label>
+      <button class="principal">Guardar cambios</button>
+      <button type="button" id="vaciar">Vaciar barril</button>
+    </form>
+  </main>
+  <datalist id="tamanos"><option>20L</option><option>30L</option><option>50L</option></datalist>
+  <p id="aviso" role="status"></p>
+    <script src="app.js"></script>
+</body>
+</html>
