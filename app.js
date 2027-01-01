@@ -75,8 +75,7 @@ function opciones(sel, primera) {
   sel.innerHTML = `<option value="">${primera}</option>` + [...datos.estilos].sort().map(s => `<option>${esc(s)}</option>`).join('');
   sel.value = v;
 }
-function pintarLista() {
-  editando = false;
+function pintar() {
   $('conectar').hidden = !!API_URL; $('cambiarUrl').hidden = !API_URL;
   if (!API_URL) { $('lista').hidden = $('detalle').hidden = true; return estado(); }
   const id = location.hash.match(/^#barril\/(\d+)/)?.[1];
@@ -85,6 +84,7 @@ function pintarLista() {
   estado();
 }
 function pintarLista() {
+  editando = false;
   opciones($('fEstilo'), 'Todos'); opciones($('mEstilo'), 'Elegir estilo');
   const estilo = $('fEstilo').value, campo = $('fCampo').value, desde = $('fDesde').value, hasta = $('fHasta').value;
   const lista = Object.values(datos.barriles).filter(b => {
