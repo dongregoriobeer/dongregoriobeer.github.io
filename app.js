@@ -75,7 +75,8 @@ function opciones(sel, primera) {
   sel.innerHTML = `<option value="">${primera}</option>` + [...datos.estilos].sort().map(s => `<option>${esc(s)}</option>`).join('');
   sel.value = v;
 }
-function pintar() {
+function pintarLista() {
+  editando = false;
   $('conectar').hidden = !!API_URL; $('cambiarUrl').hidden = !API_URL;
   if (!API_URL) { $('lista').hidden = $('detalle').hidden = true; return estado(); }
   const id = location.hash.match(/^#barril\/(\d+)/)?.[1];
